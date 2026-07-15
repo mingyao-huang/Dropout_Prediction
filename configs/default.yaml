@@ -1,0 +1,54 @@
+data:
+  student_info_file: "学生基本信息.csv"
+  behavior_file: "25秋学生行为统计.csv"
+  grade_file: "25秋期末成绩.csv"
+  credit_file: "学分相关数据.csv"
+  transfer_file: "转学转专业相关数据.csv"
+  live_file: "直播相关数据.csv"
+  course_file: "各分部开设课程及学分.csv"
+  discipline_file: "违纪相关.csv"
+  label_file: "labels.csv"
+  id_col: "学号"
+  label_col: "是否辍学"
+
+split:
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  seed: 42
+  stratify: true
+
+preprocessing:
+  min_category_count: 5
+  use_log1p: true
+  current_year: 2025
+  expected_years_default: 2.5
+  expected_years_by_level:
+    本科: 2.5
+    专科: 2.5
+    高起本: 5.0
+
+lightgbm:
+  learning_rate: 0.03
+  num_leaves: 31
+  max_depth: -1
+  min_child_samples: 20
+  subsample: 0.8
+  colsample_bytree: 0.8
+  reg_alpha: 0.0
+  reg_lambda: 1.0
+  n_estimators: 2000
+  early_stopping_rounds: 100
+  class_weight: "balanced"
+  threshold: 0.5
+
+deep:
+  hidden_dim: 128
+  embedding_dim: 16
+  dropout: 0.2
+  batch_size: 256
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  max_epochs: 100
+  early_stopping_patience: 10
+  threshold: 0.5

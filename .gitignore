@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# IDE and local agent state
+.vscode/
+.idea/
+.agents/
+.codex/
+.pycache_compile/
+
+# Raw/student data and generated datasets
+data/raw/*
+!data/raw/analyse/
+data/raw/analyse/*
+!data/raw/analyse/*.py
+data/processed/
+data/features/
+
+# Training artifacts
+data/figures/
+data/logs/
+data/models/
+data/predictions/
+outputs/
+
+# Local binary/reference documents
+*.pdf
+*.docx
+
+# OS files
+.DS_Store
+Thumbs.db

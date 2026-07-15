@@ -4,6 +4,7 @@ from typing import Any
 
 import torch
 from torch import nn
+from torch.nn.utils.rnn import pack_padded_sequence
 from torch.utils.data import Dataset
 
 
@@ -18,7 +19,8 @@ class DropoutDataset(Dataset):
         item = {
             "static_cat": torch.as_tensor(self.data["static_cat"][idx], dtype=torch.long),
             "static_num": torch.as_tensor(self.data["static_num"][idx], dtype=torch.float32),
-            "dynamic_num": torch.as_tensor(self.data["dynamic_num"][idx], dtype=torch.float32),
+            "dynamic_seq": torch.as_tensor(self.data["dynamic_seq"][idx], dtype=torch.float32),
+            "sequence_length": torch.as_tensor(self.data["sequence_length"][idx], dtype=torch.long),
             "id": self.data["id"][idx],
         }
         if self.data.get("label") is not None:
@@ -42,7 +44,7 @@ class StudentSideEncoder(nn.Module):
         input_dim = len(cat_cardinalities) * embedding_dim + num_static_num_features
         self.encoder = nn.Sequential(
             nn.Linear(max(input_dim, 1), hidden_dim),
-            nn.BatchNorm1d(hidden_dim),
+            nn.LayerNorm(hidden_dim),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(hidden_dim, hidden_dim),
@@ -60,22 +62,54 @@ class StudentSideEncoder(nn.Module):
         return self.encoder(torch.cat(parts, dim=-1))
 
 
-class DynamicInteractionEncoder(nn.Module):
-    def __init__(self, input_dim: int, hidden_dim: int, dropout: float):
+class TemporalBehaviorEncoder(nn.Module):
+    def __init__(
+        self,
+        input_dim: int,
+        hidden_dim: int,
+        num_layers: int,
+        dropout: float,
+        bidirectional: bool,
+    ):
         super().__init__()
-        self.encoder = nn.Sequential(
-            nn.Linear(max(input_dim, 1), 256),
-            nn.BatchNorm1d(256),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(256, hidden_dim),
+        self.bidirectional = bidirectional
+        self.input_projection = nn.Sequential(
+            nn.Linear(max(input_dim, 1), hidden_dim),
+            nn.LayerNorm(hidden_dim),
             nn.ReLU(),
         )
+        self.gru = nn.GRU(
+            input_size=hidden_dim,
+            hidden_size=hidden_dim,
+            num_layers=num_layers,
+            batch_first=True,
+            dropout=dropout if num_layers > 1 else 0.0,
+            bidirectional=bidirectional,
+        )
+        gru_output_dim = hidden_dim * (2 if bidirectional else 1)
+        self.output_projection = nn.Sequential(
+            nn.Linear(gru_output_dim, hidden_dim),
+            nn.LayerNorm(hidden_dim),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+        )
 
-    def forward(self, dynamic_num: torch.Tensor) -> torch.Tensor:
-        if dynamic_num.shape[-1] == 0:
-            dynamic_num = torch.zeros((dynamic_num.shape[0], 1), device=dynamic_num.device)
-        return self.encoder(dynamic_num)
+    def forward(self, sequence: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
+        if sequence.shape[-1] == 0:
+            sequence = torch.zeros((*sequence.shape[:-1], 1), device=sequence.device)
+        projected = self.input_projection(sequence)
+        packed = pack_padded_sequence(
+            projected,
+            lengths.detach().cpu().clamp(min=1),
+            batch_first=True,
+            enforce_sorted=False,
+        )
+        _, hidden = self.gru(packed)
+        if self.bidirectional:
+            representation = torch.cat([hidden[-2], hidden[-1]], dim=-1)
+        else:
+            representation = hidden[-1]
+        return self.output_projection(representation)
 
 
 class GatedFusionModel(nn.Module):
@@ -87,16 +121,25 @@ class GatedFusionModel(nn.Module):
         embedding_dim: int = 16,
         hidden_dim: int = 128,
         dropout: float = 0.2,
+        recurrent_layers: int = 1,
+        bidirectional: bool = False,
     ):
         super().__init__()
         self.student_encoder = StudentSideEncoder(
             cat_cardinalities, num_static_num_features, embedding_dim, hidden_dim, dropout
         )
-        self.dynamic_encoder = DynamicInteractionEncoder(num_dynamic_features, hidden_dim, dropout)
+        self.dynamic_encoder = TemporalBehaviorEncoder(
+            num_dynamic_features,
+            hidden_dim,
+            recurrent_layers,
+            dropout,
+            bidirectional,
+        )
         self.gate_static = nn.Linear(hidden_dim * 2, hidden_dim)
         self.gate_dynamic = nn.Linear(hidden_dim * 2, hidden_dim)
         self.classifier = nn.Sequential(
             nn.Linear(hidden_dim * 2, hidden_dim),
+            nn.LayerNorm(hidden_dim),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(hidden_dim, 1),
@@ -104,7 +147,7 @@ class GatedFusionModel(nn.Module):
 
     def forward(self, batch: dict[str, torch.Tensor]):
         student_repr = self.student_encoder(batch["static_cat"], batch["static_num"])
-        dynamic_repr = self.dynamic_encoder(batch["dynamic_num"])
+        dynamic_repr = self.dynamic_encoder(batch["dynamic_seq"], batch["sequence_length"])
         fusion_input = torch.cat([student_repr, dynamic_repr], dim=-1)
         gate_static = torch.sigmoid(self.gate_static(fusion_input))
         gate_dynamic = torch.sigmoid(self.gate_dynamic(fusion_input))

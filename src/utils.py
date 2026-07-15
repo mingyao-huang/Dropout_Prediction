@@ -69,6 +69,7 @@ def update_config_from_args(config: dict[str, Any], args: Any) -> dict[str, Any]
     split_cfg = dict(config.get("split", {}))
     lightgbm_cfg = dict(config.get("lightgbm", {}))
     deep_cfg = dict(config.get("deep", {}))
+    temporal_cfg = dict(config.get("temporal", {}))
 
     if getattr(args, "label_col", None):
         data_cfg["label_col"] = args.label_col
@@ -79,10 +80,36 @@ def update_config_from_args(config: dict[str, Any], args: Any) -> dict[str, Any]
         lightgbm_cfg["threshold"] = float(args.threshold)
         deep_cfg["threshold"] = float(args.threshold)
 
+    for arg_name in (
+        "batch_size",
+        "learning_rate",
+        "max_epochs",
+        "hidden_dim",
+        "embedding_dim",
+        "dropout",
+        "recurrent_layers",
+        "num_workers",
+        "device",
+    ):
+        value = getattr(args, arg_name, None)
+        if value is not None:
+            deep_cfg[arg_name] = value
+    for arg_name in ("num_leaves", "n_estimators", "early_stopping_rounds"):
+        value = getattr(args, arg_name, None)
+        if value is not None:
+            lightgbm_cfg[arg_name] = value
+    if getattr(args, "lgb_learning_rate", None) is not None:
+        lightgbm_cfg["learning_rate"] = float(args.lgb_learning_rate)
+    if getattr(args, "sequence_length", None) is not None:
+        temporal_cfg["max_sequence_length"] = int(args.sequence_length)
+    if getattr(args, "rebuild_course_cache", False):
+        data_cfg["rebuild_course_cache"] = True
+
     config["data"] = data_cfg
     config["split"] = split_cfg
     config["lightgbm"] = lightgbm_cfg
     config["deep"] = deep_cfg
+    config["temporal"] = temporal_cfg
     config["runtime"] = {
         "data_dir": getattr(args, "data_dir", "data/raw"),
         "output_dir": getattr(args, "output_dir", "outputs"),

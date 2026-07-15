@@ -293,11 +293,16 @@ def build_student_basic_features(student_info_df: pd.DataFrame, config: dict[str
     birth_year = df["出生日期"].map(_extract_year) if "出生日期" in df.columns else pd.Series(np.nan, index=df.index)
     age = current_year - birth_year
     output["年龄"] = age.mask((age < 15) | (age > 80), np.nan)
-    class_info = df["班级信息"] if "班级信息" in df.columns else pd.Series("", index=df.index)
-    enrollment_year = class_info.map(_extract_year)
-    id_year = pd.to_numeric("20" + df[id_col].str[:2], errors="coerce")
-    id_year = id_year.where(id_year.between(1990, current_year))
-    enrollment_year = enrollment_year.fillna(id_year)
+    id_prefix = pd.to_numeric(df[id_col].str.extract(r"^(\d{2})", expand=False), errors="coerce")
+    id_year = (2000 + id_prefix).where((2000 + id_prefix).between(2000, current_year))
+    class_info = (
+        df["班级信息"].astype("string")
+        if "班级信息" in df.columns
+        else pd.Series("", index=df.index, dtype="string")
+    )
+    class_prefix = pd.to_numeric(class_info.str.extract(r"^\s*(\d{2})", expand=False), errors="coerce")
+    class_year = (2000 + class_prefix).where((2000 + class_prefix).between(2000, current_year))
+    enrollment_year = id_year.fillna(class_year)
     output["入学年份"] = enrollment_year
     years = current_year - enrollment_year
     output["已学习年限"] = years.mask(years < 0, np.nan)

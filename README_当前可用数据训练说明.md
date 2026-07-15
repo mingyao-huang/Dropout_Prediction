@@ -30,22 +30,18 @@ Git Bash、WSL 或 Linux：
 bash run_training.sh
 ```
 
-脚本默认通过 `conda run -n pytorch` 使用本机 `pytorch` 环境，无需提前激活。若要使用当前已激活的 Python 环境，可执行：
-
-```bash
-CONDA_ENV_NAME="" bash run_training.sh
-```
+脚本默认通过 `conda run -n pytorch` 使用本机 `pytorch` 环境，无需提前激活。要使用当前已激活的 Python，可将脚本顶部 `CONDA_ENV_NAME="pytorch"` 改成 `CONDA_ENV_NAME=""`。
 
 LightGBM：
 
 ```bash
-MODEL_TYPE=lightgbm OUTPUT_DIR=outputs/lightgbm bash run_training.sh
+bash run_training.sh --model_type lightgbm --output_dir outputs/lightgbm
 ```
 
 小样本冒烟训练：
 
 ```bash
-SAMPLE_SIZE=2000 MAX_EPOCHS=2 OUTPUT_DIR=outputs/smoke bash run_training.sh
+bash run_training.sh --sample_size 2000 --max_epochs 2 --output_dir outputs/smoke
 ```
 
 也可以直接调用 Python：
@@ -54,7 +50,7 @@ SAMPLE_SIZE=2000 MAX_EPOCHS=2 OUTPUT_DIR=outputs/smoke bash run_training.sh
 python src/main.py --model_type deep --sequence_length 1 --batch_size 256
 ```
 
-所有常用参数都集中在 `run_training.sh` 顶部，可以直接修改，也可以通过同名环境变量覆盖。
+所有常用参数都集中在 `run_training.sh` 顶部，采用 `MODEL_TYPE="deep"` 这种直接赋值方式。临时运行时也可以在命令末尾追加同名 CLI 参数覆盖脚本值。
 
 ## 4. 输出
 
@@ -72,12 +68,18 @@ python src/main.py --model_type deep --sequence_length 1 --batch_size 256
 
 此外，现有标签中的“未辍学”表示未出现在辍学名单中，并不等价于已确认毕业；辍学名单也没有辍学发生日期，因此暂时无法严格判断某条行为是否发生在辍学之前。当前指标应视为折衷数据方案上的实验结果，不应直接视为无偏的真实泛化能力。
 
+每次训练后可执行以下命令检查学号交叉、特征重复、群组重叠和入学年份标签分布：
+
+```bash
+conda run -n pytorch python src/audit_split_leakage.py
+```
+
 ## 6. 全量链路验证记录
 
 使用全部 111,407 名学生、最近 1 学期行为和随机分层 8:1:1 划分完成了可运行性验证：
 
-- LightGBM（500 轮）：测试 ROC-AUC 0.9679，F1 0.8478。
-- GRU 双门控融合（5 轮）：测试 ROC-AUC 0.9472，F1 0.7939。
-- GRU 测试集平均静态门约 0.569，平均动态门约 0.368。
+- LightGBM（500 轮）：测试 ROC-AUC 0.9737，F1 0.8627。
+- GRU 双门控融合（5 轮）：测试 ROC-AUC 0.9694，F1 0.8625。
+- GRU 测试集平均静态门约 0.550，平均动态门约 0.339。
 
-这些结果不是正式性能结论。LightGBM 重要性靠前的特征包括入学年份、班级、学院和分部，说明随机划分下模型明显利用了正负样本的批次差异。正式评估必须在获得同口径历史行为和辍学时间后，按入学批次或时间进行组外测试。
+这些结果不是正式性能结论。审计确认三个集合的学号交叉均为 0，但测试集 99.94% 的班级、99.92% 的学院在训练集出现；2018 级学生辍学率为 77.51%，2019 至 2021 级仅为 6.70% 至 15.52%。LightGBM 重要性靠前的特征也包括入学年份、班级、学院和分部，说明随机划分下模型明显利用了正负样本的来源和批次差异。正式评估必须在获得同口径历史行为和辍学时间后，按班级、入学批次或时间进行组外测试。

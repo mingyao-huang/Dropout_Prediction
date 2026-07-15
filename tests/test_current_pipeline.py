@@ -83,6 +83,7 @@ class CurrentPipelineTest(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertEqual(result["学号"].nunique(), 2)
         self.assertEqual(result["是否辍学"].tolist(), [1, 0])
+        self.assertEqual(result["入学年份"].tolist(), [2020.0, 2021.0])
 
     def test_gated_gru_forward_shape(self) -> None:
         import torch

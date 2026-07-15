@@ -27,6 +27,7 @@ def split_train_val_test(
         df,
         test_size=test_ratio,
         random_state=seed,
+        shuffle=True,
         stratify=y,
     )
     relative_val_ratio = val_ratio / (train_ratio + val_ratio)
@@ -34,6 +35,7 @@ def split_train_val_test(
         train_val,
         test_size=relative_val_ratio,
         random_state=seed,
+        shuffle=True,
         stratify=train_val[label_col],
     )
     return train.reset_index(drop=True), val.reset_index(drop=True), test.reset_index(drop=True)

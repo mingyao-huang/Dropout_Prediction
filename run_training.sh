@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Python environment. Set CONDA_ENV_NAME="" to use the currently active Python.
-CONDA_ENV_NAME="${CONDA_ENV_NAME-pytorch}"
+# Python environment. Use an empty string to use the currently active Python.
+CONDA_ENV_NAME="pytorch"
 if [[ -n "${CONDA_ENV_NAME}" ]]; then
   PYTHON_CMD=(conda run --no-capture-output -n "${CONDA_ENV_NAME}" python)
 else
@@ -10,32 +10,32 @@ else
 fi
 
 # Common parameters
-MODEL_TYPE="${MODEL_TYPE:-deep}"          # deep | lightgbm
-CONFIG="${CONFIG:-configs/default.yaml}"
-DATA_DIR="${DATA_DIR:-data/raw}"
-OUTPUT_DIR="${OUTPUT_DIR:-outputs/current}"
-SEED="${SEED:-42}"
-THRESHOLD="${THRESHOLD:-0.50}"
-SAMPLE_SIZE="${SAMPLE_SIZE:-0}"           # 0 = all students
-SEQUENCE_LENGTH="${SEQUENCE_LENGTH:-1}"   # keep 1 until control students have comparable history
+MODEL_TYPE="deep"          # deep | lightgbm
+CONFIG="configs/default.yaml"
+DATA_DIR="data/raw"
+OUTPUT_DIR="outputs/current"
+SEED="42"
+THRESHOLD="0.50"
+SAMPLE_SIZE="0"            # 0 = all students
+SEQUENCE_LENGTH="1"        # keep 1 until control students have comparable history
 
 # Deep GRU gated-fusion parameters
-BATCH_SIZE="${BATCH_SIZE:-256}"
-LEARNING_RATE="${LEARNING_RATE:-0.001}"
-MAX_EPOCHS="${MAX_EPOCHS:-100}"
-HIDDEN_DIM="${HIDDEN_DIM:-128}"
-EMBEDDING_DIM="${EMBEDDING_DIM:-16}"
-DROPOUT="${DROPOUT:-0.20}"
-RECURRENT_LAYERS="${RECURRENT_LAYERS:-1}"
-NUM_WORKERS="${NUM_WORKERS:-0}"
-DEVICE="${DEVICE:-auto}"                  # auto | cpu | cuda
+BATCH_SIZE="256"
+LEARNING_RATE="0.001"
+MAX_EPOCHS="100"
+HIDDEN_DIM="128"
+EMBEDDING_DIM="16"
+DROPOUT="0.20"
+RECURRENT_LAYERS="1"
+NUM_WORKERS="0"
+DEVICE="auto"              # auto | cpu | cuda
 
 # LightGBM parameters
-NUM_LEAVES="${NUM_LEAVES:-31}"
-LGB_LEARNING_RATE="${LGB_LEARNING_RATE:-0.03}"
-N_ESTIMATORS="${N_ESTIMATORS:-2000}"
-EARLY_STOPPING_ROUNDS="${EARLY_STOPPING_ROUNDS:-100}"
-REBUILD_COURSE_CACHE="${REBUILD_COURSE_CACHE:-0}"
+NUM_LEAVES="31"
+LGB_LEARNING_RATE="0.03"
+N_ESTIMATORS="2000"
+EARLY_STOPPING_ROUNDS="100"
+REBUILD_COURSE_CACHE="0"
 
 EXTRA_ARGS=()
 if [[ "${REBUILD_COURSE_CACHE}" == "1" ]]; then

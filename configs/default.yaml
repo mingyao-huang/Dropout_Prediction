@@ -1,13 +1,11 @@
 data:
-  student_info_file: "学生基本信息.csv"
-  behavior_file: "25秋学生行为统计.csv"
-  grade_file: "25秋期末成绩.csv"
-  credit_file: "学分相关数据.csv"
-  transfer_file: "转学转专业相关数据.csv"
-  live_file: "直播相关数据.csv"
+  student_info_file: "filltered/筛选后学生基本信息_带标签.csv"
+  behavior_file: "filltered/筛选后学生行为数据_带标签.csv"
+  label_file: "filltered/筛选后样本标签.csv"
   course_file: "各分部开设课程及学分.csv"
-  discipline_file: "违纪相关.csv"
-  label_file: "labels.csv"
+  course_cache_file: "data/processed/course_branch_context_v2.csv"
+  course_chunksize: 200000
+  rebuild_course_cache: false
   id_col: "学号"
   label_col: "是否辍学"
 
@@ -21,12 +19,12 @@ split:
 preprocessing:
   min_category_count: 5
   use_log1p: true
-  current_year: 2025
-  expected_years_default: 2.5
-  expected_years_by_level:
-    本科: 2.5
-    专科: 2.5
-    高起本: 5.0
+  current_year: 2026
+
+temporal:
+  # 当前负样本只有202509行为。默认取最近1学期，避免序列长度直接泄漏标签。
+  max_sequence_length: 1
+  include_sequence_length_feature: false
 
 lightgbm:
   learning_rate: 0.03
@@ -45,10 +43,15 @@ lightgbm:
 deep:
   hidden_dim: 128
   embedding_dim: 16
+  recurrent_layers: 1
+  bidirectional: false
   dropout: 0.2
   batch_size: 256
   learning_rate: 0.001
   weight_decay: 0.0001
+  gradient_clip: 5.0
   max_epochs: 100
   early_stopping_patience: 10
+  num_workers: 0
+  device: "auto"
   threshold: 0.5

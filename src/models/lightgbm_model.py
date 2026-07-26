@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
+
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(os.cpu_count() or 1))
 
 import joblib
 import pandas as pd
@@ -52,9 +55,11 @@ def train_lightgbm(
     fig_dir = ensure_dir(output_dir / "figures")
 
     preprocessor = LightGBMPreprocessor(id_col=id_col, label_col=label_col)
-    x_train = preprocessor.fit_transform(train_df)
-    x_val = preprocessor.transform(val_df)
-    x_test = preprocessor.transform(test_df)
+    x_train_array = preprocessor.fit_transform(train_df)
+    feature_names = preprocessor.get_feature_names()
+    x_train = pd.DataFrame(x_train_array, columns=feature_names, index=train_df.index)
+    x_val = pd.DataFrame(preprocessor.transform(val_df), columns=feature_names, index=val_df.index)
+    x_test = pd.DataFrame(preprocessor.transform(test_df), columns=feature_names, index=test_df.index)
     y_train = train_df[label_col].astype(int).to_numpy()
     y_val = val_df[label_col].astype(int).to_numpy()
     y_test = test_df[label_col].astype(int).to_numpy()
@@ -82,11 +87,12 @@ def train_lightgbm(
     joblib.dump(model, model_dir / "lightgbm_model.pkl")
     joblib.dump(preprocessor, model_dir / "lightgbm_preprocessor.pkl")
 
-    feature_names = preprocessor.get_feature_names()
     importance = pd.DataFrame({"feature": feature_names, "importance": model.feature_importances_})
     importance = importance.sort_values("importance", ascending=False)
     importance.to_csv(fig_dir / "lightgbm_feature_importance.csv", index=False, encoding="utf-8-sig")
     top = importance.head(30).sort_values("importance", ascending=True)
+    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial Unicode MS", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
     plt.figure(figsize=(10, 8))
     plt.barh(top["feature"], top["importance"])
     plt.tight_layout()
@@ -95,4 +101,8 @@ def train_lightgbm(
 
     metrics = {"model_type": "lightgbm", "val": val_metrics, "test": test_metrics}
     save_json(metrics, log_dir / "lightgbm_metrics.json")
+    print(
+        f"LightGBM完成：val_auc={val_metrics['roc_auc']:.4f}, "
+        f"test_auc={test_metrics['roc_auc']:.4f}, test_f1={test_metrics['f1']:.4f}"
+    )
     return metrics

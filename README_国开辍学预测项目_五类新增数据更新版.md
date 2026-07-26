@@ -1721,6 +1721,8 @@ hidden_dim = 128
 
 ### 16.3 DynamicInteractionEncoder
 
+> 当前可用数据版本说明：代码中的动态编码器已实现为 `TemporalBehaviorEncoder(GRU)`。GRU 是 Deep 门控融合模型内部负责行为序列编码的组件，并不是 LightGBM、Deep 模型之外的第三个模型。下面的 MLP 结构是五类数据齐全、动态特征已聚合时的原始设计；当前实现改为“行为序列 -> GRU -> dynamic_repr”，再与静态分支进行双门控融合。默认 `sequence_length=1` 时，GRU 只能编码单个时间步，待正负样本具备同口径的多学期行为后再增大序列长度。
+
 输入：
 
 ```text
@@ -2138,7 +2140,7 @@ pred_label
 
 当前版本不需要实现：
 
-1. 多学期 LSTM / GRU / Transformer 时间序列模型；
+1. 长序列 LSTM / Transformer 模型（当前可用数据版仅使用默认长度为 1 的 GRU 编码器）；
 2. PDF 自动解析；
 3. Web 前端；
 4. 在线部署；
